@@ -1,0 +1,5 @@
+# Claude Code raises the open-file soft limit to unlimited, so Node tools
+# never get EMFILE and back off before the whole system table fills.
+if [[ $(ulimit -Sn) == unlimited ]] || (( $(ulimit -Sn) > 10240 )); then
+  ulimit -Sn 10240
+fi
