@@ -6,7 +6,7 @@
 # the installer; the installed copy is overwritten.
 #
 # Each run appends one summary line and the ten biggest holders:
-#   2026-12-16T15:20:00+0100 vnodes_in_use=91234 num_vnodes=... files=7600 ...
+#   2026-12-16T15:20:00+0100 vnodes_in_use=91234 num_vnodes=... free=... dead=... files=7600 ...
 #     563 pid=2090 /Applications/Firefox.app/... parent=1 /sbin/launchd
 
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -20,12 +20,15 @@ fi
 now=$(date '+%Y-%m-%dT%H:%M:%S%z')
 num_vnodes=$(sysctl -n kern.num_vnodes)
 free_vnodes=$(sysctl -n kern.free_vnodes)
+# Vnodes of deleted files wait on the dead list until the kernel recycles
+# them. They are reclaimable, so they do not count as in use.
+dead_vnodes=$(sysctl -n vfs.vnstats.num_dead_vnodes)
 max_vnodes=$(sysctl -n kern.maxvnodes)
 files=$(sysctl -n kern.num_files)
 max_files=$(sysctl -n kern.maxfiles)
 
 {
-    echo "$now vnodes_in_use=$((num_vnodes - free_vnodes)) num_vnodes=$num_vnodes max_vnodes=$max_vnodes files=$files max_files=$max_files"
+    echo "$now vnodes_in_use=$((num_vnodes - free_vnodes - dead_vnodes)) num_vnodes=$num_vnodes free=$free_vnodes dead=$dead_vnodes max_vnodes=$max_vnodes files=$files max_files=$max_files"
     # -b skips the kernel calls that can block, so a nearly wedged machine
     # still gets a reading. Files, directories, devices and links are what
     # hold vnodes; sockets, pipes and kqueues do not.
