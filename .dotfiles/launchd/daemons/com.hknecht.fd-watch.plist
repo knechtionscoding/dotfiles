@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Installed into /Library/LaunchDaemons by ~/.dotfiles/bin/install-launchdaemons
+     (run with sudo). Runs /usr/local/libexec/fd-watch as root every minute and
+     appends to /var/log/fd-watch.log. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.hknecht.fd-watch</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/libexec/fd-watch</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>60</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>/var/log/fd-watch.err</string>
+</dict>
+</plist>

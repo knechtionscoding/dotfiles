@@ -1,0 +1,44 @@
+#!/bin/sh
+# Install every plist in ~/.dotfiles/launchd/daemons into /Library/LaunchDaemons
+# and (re)load it, and copy the scripts those daemons run into
+# /usr/local/libexec. Root runs the daemons, so their scripts are copied to a
+# root-owned path instead of being run from the dotfiles, which this user can
+# edit. Idempotent, so rerun it after editing a plist or script.
+#
+#   sudo ~/.dotfiles/bin/install-launchdaemons
+
+set -e
+
+if [ "$(uname -s)" != "Darwin" ]; then
+    exit 0
+fi
+if [ "$(id -u)" -ne 0 ]; then
+    echo "run with sudo: sudo $0" >&2
+    exit 1
+fi
+
+dotfiles="$(cd "$(dirname "$0")/.." && pwd)"
+src="${dotfiles}/launchd/daemons"
+dest=/Library/LaunchDaemons
+libexec=/usr/local/libexec
+
+install -d -o root -g wheel -m 755 "${libexec}"
+install -o root -g wheel -m 755 "${dotfiles}/bin/fd-watch" "${libexec}/fd-watch"
+
+for plist in "${src}"/*.plist; do
+    [ -e "${plist}" ] || continue
+    name="$(basename "${plist}")"
+    label="${name%.plist}"
+
+    install -o root -g wheel -m 644 "${plist}" "${dest}/${name}"
+
+    # bootout first so an edited plist replaces the loaded definition; the
+    # daemon may not be loaded yet, so ignore the failure.
+    launchctl bootout "system/${label}" 2>/dev/null || true
+
+    if launchctl bootstrap system "${dest}/${name}"; then
+        echo "loaded ${label}"
+    else
+        echo "warning: could not load ${label}" >&2
+    fi
+done

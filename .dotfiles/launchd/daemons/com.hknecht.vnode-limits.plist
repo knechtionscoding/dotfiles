@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Installed into /Library/LaunchDaemons by ~/.dotfiles/bin/install-launchdaemons
+     (run with sudo). Runs once at boot.
+
+     macOS sizes kern.maxvnodes (263168 on this Mac) below kern.maxfiles
+     (276480), so open files can use up every vnode before any process gets
+     ENFILE. With no free vnode the kernel waits instead of failing, every
+     open/stat/exec hangs, and watchdogd's missed check-ins panic the machine.
+     400000 leaves room above maxfiles for mapped files, working directories
+     and executables, so a runaway process hits ENFILE first. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.hknecht.vnode-limits</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/sbin/sysctl</string>
+        <string>-w</string>
+        <string>kern.maxvnodes=400000</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/var/log/vnode-limits.log</string>
+    <key>StandardErrorPath</key>
+    <string>/var/log/vnode-limits.log</string>
+</dict>
+</plist>

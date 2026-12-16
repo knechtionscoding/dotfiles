@@ -1,0 +1,44 @@
+#!/bin/sh
+# Log vnode and open-file use, plus the processes holding the most files, so
+# a "vnode: table is full" hang can be traced to whatever held the files.
+# install-launchdaemons copies this to /usr/local/libexec/fd-watch, and
+# com.hknecht.fd-watch runs it as root once a minute. Edit this copy and rerun
+# the installer; the installed copy is overwritten.
+#
+# Each run appends one summary line and the ten biggest holders:
+#   2026-12-16T15:20:00+0100 vnodes_in_use=91234 num_vnodes=... files=7600 ...
+#     563 pid=2090 /Applications/Firefox.app/... parent=1 /sbin/launchd
+
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+log="${FD_WATCH_LOG:-/var/log/fd-watch.log}"
+max_bytes=20000000
+
+if [ -f "$log" ] && [ "$(stat -f %z "$log")" -gt "$max_bytes" ]; then
+    mv -f "$log" "$log.1"
+fi
+
+now=$(date '+%Y-%m-%dT%H:%M:%S%z')
+num_vnodes=$(sysctl -n kern.num_vnodes)
+free_vnodes=$(sysctl -n kern.free_vnodes)
+max_vnodes=$(sysctl -n kern.maxvnodes)
+files=$(sysctl -n kern.num_files)
+max_files=$(sysctl -n kern.maxfiles)
+
+{
+    echo "$now vnodes_in_use=$((num_vnodes - free_vnodes)) num_vnodes=$num_vnodes max_vnodes=$max_vnodes files=$files max_files=$max_files"
+    # -b skips the kernel calls that can block, so a nearly wedged machine
+    # still gets a reading. Files, directories, devices and links are what
+    # hold vnodes; sockets, pipes and kqueues do not.
+    lsof -n -P -b -w +c0 -F pct 2>/dev/null |
+        awk '/^p/ { p = substr($0, 2) }
+             /^c/ { c[p] = substr($0, 2) }
+             /^t(REG|DIR|CHR|LINK)$/ { n[p]++ }
+             END { for (k in n) print n[k], k, c[k] }' |
+        sort -rn | head -10 |
+        while read -r count pid name; do
+            exe=$(ps -o comm= -p "$pid" 2>/dev/null)
+            ppid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+            parent=$(ps -o comm= -p "$ppid" 2>/dev/null)
+            echo "  $count pid=$pid ${exe:-$name} parent=$ppid $parent"
+        done
+} >>"$log"
